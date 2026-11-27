@@ -1,0 +1,128 @@
+AASHIANA — LOGIN PAGE API DOCUMENTATION
+
+Purpose
+
+This document describes the backend API required by the Aashiana
+frontend login page. Suggested backend: FastAPI Suggested API prefix:
+/api/auth Frontend: Next.js
+
+1. EMAIL + PASSWORD LOGIN
+
+Method: POST Endpoint: /api/auth/login Content-Type: application/json
+
+Request body: { “email”: “user@example.com”, “password”:
+“UserPassword123” }
+
+Field requirements: - email: required, valid email address - password:
+required, non-empty string
+
+Successful response: HTTP 200 Suggested response body: { “access_token”:
+“”, “token_type”: “bearer”, “user”: { “id”: 1, “full_name”: “Example
+User”, “email”: “user@example.com”, “phone”: “03001234567” } }
+
+Error responses: - 400: invalid request / account not eligible to sign
+in - 401: incorrect email or password - 422: validation error - 500:
+unexpected server error
+
+Frontend behavior: - Send email and password to this endpoint. - On
+success, securely store/use the access token according to the agreed
+frontend auth strategy. - Redirect the user to the agreed authenticated
+landing page (for example, /). - On 401, show a generic message such as:
+“Email or password is incorrect.” - Never return the user’s password or
+password hash.
+
+2. CURRENT USER / TOKEN VALIDATION
+
+Method: GET Endpoint: /api/auth/me Header: Authorization: Bearer
+
+Successful response: HTTP 200 { “id”: 1, “full_name”: “Example User”,
+“email”: “user@example.com”, “phone”: “03001234567” }
+
+Expected errors: - 401: missing, invalid, or expired token
+
+Purpose: The frontend can call this endpoint after login or on page
+refresh to confirm the token is valid and retrieve the signed-in user’s
+profile.
+
+3. GOOGLE SIGN-IN (OPTION SHOWN IN FRONTEND)
+
+Method: POST Endpoint: /api/auth/google Content-Type: application/json
+
+Request body: { “id_token”: “” }
+
+Backend requirements: - Verify the Google ID token with Google’s
+supported verification method. - Do not trust profile details sent
+directly by the browser without verifying the token. - Find or create
+the user according to the project’s account-linking policy. - Return the
+same access-token and user response structure as email/password login.
+
+Suggested successful response: HTTP 200 { “access_token”: “”,
+“token_type”: “bearer”, “user”: { “id”: 1, “full_name”: “Example User”,
+“email”: “user@example.com”, “phone”: null } }
+
+Note: The frontend Google button is currently a UI placeholder. Google
+OAuth client configuration and frontend token acquisition must also be
+implemented before this endpoint can be used.
+
+4. PHONE NUMBER SIGN-IN (OPTION SHOWN IN FRONTEND)
+
+Recommended two-step OTP flow:
+
+A. Request OTP Method: POST Endpoint: /api/auth/phone/send-otp Request
+body: { “phone”: “03001234567” }
+
+Suggested response: HTTP 200 { “message”: “If the phone number is
+eligible, an OTP has been sent.” }
+
+B. Verify OTP and sign in Method: POST Endpoint:
+/api/auth/phone/verify-otp Request body: { “phone”: “03001234567”,
+“otp”: “123456” }
+
+Successful response: HTTP 200 { “access_token”: “”, “token_type”:
+“bearer”, “user”: { “id”: 1, “full_name”: “Example User”, “email”:
+“user@example.com”, “phone”: “03001234567” } }
+
+Backend requirements: - Generate a short-lived, one-time OTP. - Set
+expiry, attempt limits, and resend throttling. - Verify OTP server-side
+and invalidate it after successful use. - Use an SMS/OTP provider; do
+not hardcode OTPs in production. - Decide whether phone sign-in is
+allowed only for registered users or can create accounts.
+
+5. LOGOUT (IF USING SERVER-SIDE TOKEN REVOCATION)
+
+Method: POST Endpoint: /api/auth/logout Header: Authorization: Bearer
+
+This endpoint is optional for stateless JWT authentication. If
+implemented, revoke the token/session server-side and return: {
+“message”: “Logged out successfully.” }
+
+GENERAL BACKEND / FRONTEND AGREEMENTS
+
+-   Confirm the API base URL, for example: http://localhost:8000
+-   Therefore the login URL would be:
+    http://localhost:8000/api/auth/login
+-   Use HTTPS in production.
+-   Hash passwords using a suitable password-hashing algorithm; never
+    store plaintext passwords.
+-   Use consistent JSON error responses, for example: { “detail”: “Email
+    or password is incorrect.” }
+-   Agree whether the access token is returned in JSON or delivered
+    using a secure, HttpOnly cookie. Do not use both approaches
+    inconsistently.
+-   If using cookies, configure CORS credentials and cookie settings
+    appropriately.
+-   The “Remember me” checkbox is present in the frontend. Backend
+    developer should confirm whether it changes token/session lifetime.
+    If not supported, frontend should not claim it changes session
+    duration.
+-   Rate-limit login and OTP endpoints.
+-   Do not reveal whether an email or phone number exists in public
+    authentication errors where that could expose account information.
+
+IMPORTANT IMPLEMENTATION STATUS
+
+The current frontend login form validates required fields but does not
+yet call these APIs. The Google and phone buttons are placeholders until
+OAuth and OTP flows are implemented. These endpoint names and schemas
+are a proposed contract for the frontend/backend developers to confirm
+before implementation.

@@ -1,0 +1,135 @@
+AASHIANA — SIGNUP / REGISTRATION PAGE API DOCUMENTATION
+
+Purpose
+
+This document describes the backend API required by the Aashiana
+frontend signup page. Suggested backend: FastAPI Suggested API prefix:
+/api/auth Frontend: Next.js
+
+1. CREATE ACCOUNT / USER REGISTRATION
+
+Method: POST Endpoint: /api/auth/register Content-Type: application/json
+
+Request body: { “full_name”: “Example User”, “email”:
+“user@example.com”, “phone”: “03001234567”, “password”:
+“UserPassword123” }
+
+Field requirements: - full_name: required; trim leading/trailing
+whitespace; agree minimum/maximum length. - email: required; valid email
+format; normalize consistently (for example, lowercase). - phone:
+required; validate and normalize to the agreed format. Frontend example
+placeholder is 03XXXXXXXXX. - password: required; minimum 8 characters
+in the current frontend validation. Backend should enforce password
+policy too. - confirm_password: frontend-only confirmation field;
+compare it with password before sending. It does not need to be stored
+or sent to the backend. - agree_terms: frontend checkbox. Recommended:
+send an acceptance flag and record the terms version/time if the project
+requires evidence of consent.
+
+Recommended request body if recording terms acceptance: { “full_name”:
+“Example User”, “email”: “user@example.com”, “phone”: “03001234567”,
+“password”: “UserPassword123”, “agree_terms”: true }
+
+Successful response: HTTP 201 Suggested response body: { “message”:
+“Account created successfully.”, “user”: { “id”: 1, “full_name”:
+“Example User”, “email”: “user@example.com”, “phone”: “03001234567” } }
+
+The backend may alternatively return an access token and user object to
+sign the user in immediately after registration. Confirm this behavior
+with the frontend developer.
+
+Error responses: - 400: invalid registration request - 409: email or
+phone number already registered - 422: field validation error - 500:
+unexpected server error
+
+Suggested validation error example: { “detail”: “An account with this
+email already exists.” }
+
+2. OPTIONAL EMAIL VERIFICATION
+
+If email verification is required:
+
+A. Send/resend verification email Method: POST Endpoint:
+/api/auth/email/send-verification Suggested request: { “email”:
+“user@example.com” }
+
+B. Verify email Method: POST Endpoint: /api/auth/email/verify Suggested
+request: { “token”: “” }
+
+Backend should define token expiry, resend limits, and whether users may
+sign in before verification.
+
+3. OPTIONAL PHONE VERIFICATION
+
+If phone verification is required, use an OTP flow:
+
+A. Send OTP Method: POST Endpoint: /api/auth/phone/send-otp Request: {
+“phone”: “03001234567” }
+
+B. Verify OTP Method: POST Endpoint: /api/auth/phone/verify-otp Request:
+{ “phone”: “03001234567”, “otp”: “123456” }
+
+Backend requirements: - Use an SMS/OTP provider. - Set OTP expiry,
+attempt limits, and resend throttling. - Invalidate OTP after successful
+verification. - Do not hardcode OTPs in production.
+
+4. LOGIN AFTER REGISTRATION
+
+If registration does not automatically sign the user in, the frontend
+should send the user to /login after successful registration. The login
+endpoint is: POST /api/auth/login
+
+Request: { “email”: “user@example.com”, “password”: “UserPassword123” }
+
+See the separate login documentation for the complete login response and
+token behavior.
+
+5. DATABASE / MODEL FIELDS
+
+Suggested user fields: - id: primary key - full_name: string, required -
+email: unique, required - phone: unique if the project requires unique
+phone numbers - password_hash: required for password-based accounts;
+never store plaintext password - is_email_verified: boolean, if email
+verification is implemented - is_phone_verified: boolean, if phone
+verification is implemented - created_at: timestamp - updated_at:
+timestamp
+
+Do not store: - confirm_password - plaintext password - raw OTP after it
+is no longer needed
+
+6. FRONTEND VALIDATION ALREADY PRESENT
+
+The current signup UI collects: - Full Name - Email Address - Phone
+Number - Password - Confirm Password - Terms & Conditions acceptance
+
+The current frontend checks: - Required fields are filled. - Password
+has at least 8 characters. - Password and confirm password match. -
+Terms & Conditions checkbox is selected.
+
+The backend must repeat all security-sensitive validation. Frontend
+validation alone is not secure.
+
+7. GENERAL BACKEND / FRONTEND AGREEMENTS
+
+-   Confirm the API base URL, for example: http://localhost:8000
+-   Therefore the registration URL would be:
+    http://localhost:8000/api/auth/register
+-   Use HTTPS in production.
+-   Hash passwords using a suitable password-hashing algorithm.
+-   Enforce unique email addresses and the agreed phone-number
+    uniqueness rule in the database.
+-   Return consistent JSON error responses.
+-   Configure CORS to allow the frontend origin, for example
+    http://localhost:3000.
+-   Agree whether successful registration returns a token or requires
+    the user to log in separately.
+-   Record terms acceptance only if required by the project’s policy and
+    data model.
+
+IMPORTANT IMPLEMENTATION STATUS
+
+The current signup frontend performs client-side validation only. It
+does not yet send registration data to FastAPI or save a user in
+PostgreSQL. The backend developer should confirm the proposed endpoint
+names, request fields, response schemas, verification requirements, and
+token behavior with the frontend developer before implementation.
